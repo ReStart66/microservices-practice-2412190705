@@ -46,23 +46,31 @@ flowchart LR
     W --> WDB[(work_order_db)]
 ```
 
-## HTTP 调用配置
+## Nacos 服务发现配置（第 07 周）
 
-`work-order-service` 使用 `RestTemplate`，并配置：
+三个服务均注册到同一 Nacos 默认命名空间和 `PERSONAL_GROUP`：
 
-- 连接超时：3 秒
-- 读取超时：5 秒
-- `VEHICLE_SERVICE_URL` 默认 `http://localhost:8081`
-- `PART_SERVICE_URL` 默认 `http://localhost:8083`
+| 服务名 | 实例端口 | 注册中心 |
+|---|---:|---|
+| `vehicle-service` | 8081 | Nacos `PERSONAL_GROUP` |
+| `part-service` | 8083 | Nacos `PERSONAL_GROUP` |
+| `work-order-service` | 8082 | Nacos `PERSONAL_GROUP` |
 
-Compose 环境覆盖为：
+`work-order-service` 使用 `DiscoveryClient` 动态查找实际实例：
 
-```text
-VEHICLE_SERVICE_URL=http://vehicle-service:8081
-PART_SERVICE_URL=http://part-service:8083
+```java
+instances = discoveryClient.getInstances("vehicle-service");
+baseUrl = instances.getFirst().getUri().toString();
 ```
 
-不能使用 `localhost` 访问其他容器。
+调用方向和原业务路径保持不变：
+
+- `GET vehicle-service /api/vehicles/{id}`
+- `POST part-service /api/parts/{id}/reservations`
+
+每次业务调用都会重新获取当前已知实例，不在启动时永久保存地址。实例列表为空时抛出依赖不可用异常并返回 `503`。`RestTemplate` 保留 3 秒连接超时和 5 秒读取超时。
+
+已删除 `VEHICLE_SERVICE_URL`、`PART_SERVICE_URL` 以及 `services.vehicle-url`、`services.part-url` 固定地址配置。Compose 只保留 Nacos 注册中心地址、凭据和数据库配置。
 
 ## 失败处理
 

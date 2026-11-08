@@ -8,3 +8,7 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: create-drop
+  cloud:
+    nacos:
+      discovery:
+        enabled: false

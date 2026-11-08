@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+NACOS_CONSOLE_URL="${NACOS_CONSOLE_URL:-http://localhost:18080}"
 VEHICLE_URL="${VEHICLE_URL:-http://localhost:8081}"
 WORK_ORDER_URL="${WORK_ORDER_URL:-http://localhost:8082}"
 PART_URL="${PART_URL:-http://localhost:8083}"
@@ -40,6 +41,11 @@ request() {
 extract_id() {
   sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$1" | head -n 1
 }
+
+echo '=== Nacos console ==='
+curl -fsS --max-time 10 "$NACOS_CONSOLE_URL/" >/dev/null \
+  || fail "Nacos console is not reachable at $NACOS_CONSOLE_URL"
+echo "Nacos console reachable: $NACOS_CONSOLE_URL"
 
 echo '=== health checks ==='
 health vehicle-service "$VEHICLE_URL"

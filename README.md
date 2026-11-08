@@ -16,11 +16,11 @@
 
 ## 目标用户
 
-车主： 维护车辆信息、预约维修、查看维修进度、查看账单、接收取车和保养提醒 
-服务顾问： 接车登记、确认预约、创建工单、管理配件库存、生成账单、联系车主 
-维修技师： 查看工单、检测车辆、填写维修记录、申请配件、提交完工结果 
-学徒： 查看分配给自己的任务、记录操作进度、申请技师协助、学习维修流程 
-收银员：查看待结算账单、记录收款、处理退款、查询收费记录 
+车主： 维护车辆信息、预约维修、查看维修进度、查看账单、接收取车和保养提醒
+服务顾问： 接车登记、确认预约、创建工单、管理配件库存、生成账单、联系车主
+维修技师： 查看工单、检测车辆、填写维修记录、申请配件、提交完工结果
+学徒： 查看分配给自己的任务、记录操作进度、申请技师协助、学习维修流程
+收银员：查看待结算账单、记录收款、处理退款、查询收费记录
 
 ### 选择原因
 
@@ -373,7 +373,7 @@ cd monolith
 | `part-service` | 8083 | `part_db` |
 | `work-order-service` | 8082 | `work_order_db` |
 
-`work-order-service` 通过 HTTP 调用车辆服务和配件服务。服务地址由 `VEHICLE_SERVICE_URL`、`PART_SERVICE_URL` 覆盖，RestTemplate 连接超时 3 秒、读取超时 5 秒。
+`work-order-service` 通过 HTTP 调用车辆服务和配件服务。第 07 周起使用 `DiscoveryClient` 从 Nacos 的 `PERSONAL_GROUP` 获取当前实例地址，不再使用固定服务 URL；RestTemplate 连接超时 3 秒、读取超时 5 秒。
 
 ### 启动
 
@@ -443,3 +443,115 @@ docker compose down
 
 - 微服务设计：`docs/microservices-design.md`
 - 第 06 周记录：`docs/homework/week-06/index.md`
+
+## 第 07 周：Nacos 服务注册与发现
+
+三个业务服务已接入 Nacos，并统一注册到默认命名空间的 `PERSONAL_GROUP`。
+
+### 启动 Nacos
+
+```bash
+cp .env.example .env
+# 编辑 .env：
+# NACOS_AUTH_TOKEN、NACOS_AUTH_IDENTITY_VALUE、NACOS_PASSWORD
+# 以及三个数据库密码和 MYSQL_ROOT_PASSWORD
+docker compose up -d nacos
+```
+
+等待控制台启动后访问：
+
+```text
+http://localhost:18080
+```
+
+首次打开控制台时初始化管理员 `nacos`，密码必须与 `.env` 中的 `NACOS_PASSWORD` 一致。Nacos HTTP API 为 `8848`，SDK gRPC 为 `9848`；不要使用旧的 `8848/nacos` 控制台地址。
+
+### 启动业务服务
+
+```bash
+docker compose up -d --build vehicle-service part-service work-order-service
+docker compose ps
+```
+
+查看服务：
+
+```text
+Nacos 控制台 -> 服务管理 -> 服务列表
+命名空间：public
+分组：PERSONAL_GROUP
+服务：vehicle-service、part-service、work-order-service
+```
+
+### 业务验证
+
+创建车辆：
+
+```bash
+curl.exe -i -X POST http://localhost:8081/api/vehicles `
+  -H "Content-Type: application/json" `
+  -d '{"ownerName":"Lu Bingyao","plateNumber":"W07-001","brand":"Volkswagen","model":"Magotan","mileage":60000}'
+```
+
+创建配件：
+
+```bash
+curl.exe -i -X POST http://localhost:8083/api/parts `
+  -H "Content-Type: application/json" `
+  -d '{"code":"W07-PART-001","name":"Oil Filter","stockQuantity":5}'
+```
+
+创建工单时替换返回的 `VEHICLE_ID`、`PART_ID`：
+
+```bash
+curl.exe -i -X POST http://localhost:8082/api/work-orders `
+  -H "Content-Type: application/json" `
+  -d '{"vehicleId":"VEHICLE_ID","partId":"PART_ID","partQuantity":2,"serviceAdvisorName":"Advisor","technicianName":"Technician","faultDescription":"Nacos discovery test"}'
+```
+
+预期创建成功返回 `201`。`work-order-service` 使用 `DiscoveryClient` 查找车辆和配件实例，每次业务调用都重新获取当前实例列表，不使用固定服务地址。
+
+### 下线与恢复
+
+停止被调用服务：
+
+```bash
+docker compose stop vehicle-service
+```
+
+使用新的有效车辆创建工单，预期返回 `503`，且工单库不新增记录。恢复：
+
+```bash
+docker compose start vehicle-service
+```
+
+等待 Nacos 重新注册后重试，预期恢复 `201`。
+
+### Smoke Test
+
+从仓库根目录运行：
+
+```bash
+bash scripts/smoke-test.sh
+```
+
+脚本检查 Nacos 控制台、三个服务健康接口以及跨服务工单流程；失败时退出非零。
+
+### 服务测试
+
+```bash
+cd services/vehicle-service
+mvn test
+
+cd ../part-service
+mvn test
+
+cd ../work-order-service
+mvn test
+```
+
+测试使用 H2、模拟 `DiscoveryClient` 和模拟 HTTP，不依赖真实 Nacos/MySQL。空实例列表测试位于 `work-order-service` 的 `ServiceLocatorTest`。
+
+### 第 07 周文档
+
+- 设计说明：`docs/microservices-design.md`
+- 周记录与截图：`docs/homework/week-07/`
