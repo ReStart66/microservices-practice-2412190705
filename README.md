@@ -549,9 +549,48 @@ cd ../work-order-service
 mvn test
 ```
 
-测试使用 H2、模拟 `DiscoveryClient` 和模拟 HTTP，不依赖真实 Nacos/MySQL。空实例列表测试位于 `work-order-service` 的 `ServiceLocatorTest`。
+测试使用 H2 和模拟依赖，不依赖真实 Nacos/MySQL。第 08 周已将工单服务的远程调用改为 OpenFeign，新增测试覆盖正常 Feign 调用、重复工单、车辆不存在和依赖不可用。
 
 ### 第 07 周文档
 
 - 设计说明：`docs/microservices-design.md`
 - 周记录与截图：`docs/homework/week-07/`
+
+## 第 08 周：OpenFeign 服务间通信
+
+`work-order-service` 已使用 OpenFeign 调用：
+
+- `vehicle-service`：`GET /api/vehicles/{id}`
+- `part-service`：`POST /api/parts/{id}/reservations`
+
+两个客户端使用 Nacos 服务名，不写固定 IP：
+
+- `services/work-order-service/src/main/java/com/zjgsu/lby/workorder/client/VehicleClient.java`
+- `services/work-order-service/src/main/java/com/zjgsu/lby/workorder/client/PartClient.java`
+
+OpenFeign 默认连接超时 3 秒、读取超时 5 秒。下游 404/409 保留业务含义，连接失败、超时或下游 5xx 返回 503。
+
+### 启动和端到端测试
+
+```bash
+docker compose up -d --build
+docker compose ps
+bash scripts/e2e-test.sh
+```
+
+`e2e-test.sh` 覆盖正常创建、重复工单 409、配件预留、车辆服务下线 503、失败时不写入工单以及恢复后的 201。
+
+### 负载均衡验证
+
+```bash
+docker compose -f compose.yaml -f compose.scale.yml up -d --scale part-service=2
+docker compose -f compose.yaml -f compose.scale.yml logs --tail=300 part-service
+docker compose up -d --scale part-service=1
+```
+
+真实验证中两个 `part-service` 实例各收到 5 次预留请求。
+
+### 第 08 周文档
+
+- 服务通信设计：`docs/service-communication.md`
+- 周记录与截图：`docs/homework/week-08/`

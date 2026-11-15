@@ -5,6 +5,12 @@ spring:
   application:
     name: work-order-service
   cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 3000
+            readTimeout: 5000
     nacos:
       discovery:
         server-addr: ${NACOS_SERVER_ADDR:localhost:8848}

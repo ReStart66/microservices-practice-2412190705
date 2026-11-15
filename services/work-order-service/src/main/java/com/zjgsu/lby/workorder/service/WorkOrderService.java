@@ -1,8 +1,12 @@
 package com.zjgsu.lby.workorder.service;
 
-import com.zjgsu.lby.workorder.client.RemoteServiceClient;
+import com.zjgsu.lby.workorder.client.PartClient;
+import com.zjgsu.lby.workorder.client.VehicleClient;
+import com.zjgsu.lby.workorder.client.VehicleSummary;
 import com.zjgsu.lby.workorder.dto.WorkOrderCreateRequest;
+import com.zjgsu.lby.workorder.dto.PartReservationRequest;
 import com.zjgsu.lby.workorder.exception.BusinessRuleException;
+import com.zjgsu.lby.workorder.exception.DependencyUnavailableException;
 import com.zjgsu.lby.workorder.exception.ResourceNotFoundException;
 import com.zjgsu.lby.workorder.model.WorkOrder;
 import com.zjgsu.lby.workorder.model.WorkOrderStatus;
@@ -20,11 +24,14 @@ public class WorkOrderService {
         Set.of(WorkOrderStatus.CREATED, WorkOrderStatus.IN_PROGRESS);
 
     private final WorkOrderRepository workOrders;
-    private final RemoteServiceClient remote;
+    private final VehicleClient vehicleClient;
+    private final PartClient partClient;
 
-    public WorkOrderService(WorkOrderRepository workOrders, RemoteServiceClient remote) {
+    public WorkOrderService(WorkOrderRepository workOrders, VehicleClient vehicleClient,
+                            PartClient partClient) {
         this.workOrders = workOrders;
-        this.remote = remote;
+        this.vehicleClient = vehicleClient;
+        this.partClient = partClient;
     }
 
     @Transactional
@@ -32,8 +39,11 @@ public class WorkOrderService {
         if (workOrders.existsByVehicleIdAndStatusIn(request.vehicleId(), ACTIVE_STATUSES)) {
             throw new BusinessRuleException("该车辆已有未完成工单，不能重复创建");
         }
-        remote.validateVehicle(request.vehicleId());
-        remote.reservePart(request.partId(), request.partQuantity());
+        VehicleSummary vehicle = vehicleClient.findById(request.vehicleId());
+        if (vehicle == null) {
+            throw new DependencyUnavailableException("车辆服务返回空响应");
+        }
+        partClient.reserve(request.partId(), new PartReservationRequest(request.partQuantity()));
         return workOrders.save(new WorkOrder(UUID.randomUUID().toString(), request.vehicleId(),
             request.partId(), request.partQuantity(), request.serviceAdvisorName().trim(),
             request.technicianName().trim(), request.faultDescription().trim()));

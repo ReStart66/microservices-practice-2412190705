@@ -4,31 +4,37 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.zjgsu.lby.workorder.client.RemoteServiceClient;
+import com.zjgsu.lby.workorder.client.PartClient;
+import com.zjgsu.lby.workorder.client.VehicleClient;
+import com.zjgsu.lby.workorder.client.VehicleSummary;
 import com.zjgsu.lby.workorder.dto.WorkOrderCreateRequest;
 import com.zjgsu.lby.workorder.exception.BusinessRuleException;
-import com.zjgsu.lby.workorder.exception.DependencyUnavailableException;
-import com.zjgsu.lby.workorder.exception.ResourceNotFoundException;
 import com.zjgsu.lby.workorder.model.WorkOrder;
 import com.zjgsu.lby.workorder.model.WorkOrderStatus;
 import com.zjgsu.lby.workorder.repository.WorkOrderRepository;
+import feign.FeignException;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 class WorkOrderServiceTest {
     private final WorkOrderRepository repository = mock(WorkOrderRepository.class);
-    private final RemoteServiceClient remote = mock(RemoteServiceClient.class);
-    private final WorkOrderService service = new WorkOrderService(repository, remote);
+    private final VehicleClient vehicleClient = mock(VehicleClient.class);
+    private final PartClient partClient = mock(PartClient.class);
+    private final WorkOrderService service =
+        new WorkOrderService(repository, vehicleClient, partClient);
 
     private final WorkOrderCreateRequest request = new WorkOrderCreateRequest(
         "v1", "p1", 2, "Advisor", "Technician", "Engine noise");
 
     @Test
     void createsOrderAfterVehicleAndPartChecks() {
+        given(vehicleClient.findById("v1")).willReturn(new VehicleSummary("v1", "A12345", "Owner"));
         given(repository.save(any(WorkOrder.class))).willAnswer(call -> call.getArgument(0));
 
         WorkOrder order = service.create(request);
@@ -36,30 +42,33 @@ class WorkOrderServiceTest {
         assertEquals("v1", order.getVehicleId());
         assertEquals("p1", order.getPartId());
         assertEquals(WorkOrderStatus.CREATED, order.getStatus());
+        verify(vehicleClient).findById("v1");
+        verify(partClient).reserve(org.mockito.ArgumentMatchers.eq("p1"), any());
     }
 
     @Test
-    void rejectsDuplicateActiveOrderBeforeRemoteCalls() {
+    void rejectsDuplicateActiveOrderBeforeFeignCalls() {
         given(repository.existsByVehicleIdAndStatusIn("v1",
             Set.of(WorkOrderStatus.CREATED, WorkOrderStatus.IN_PROGRESS))).willReturn(true);
 
         assertThrows(BusinessRuleException.class, () -> service.create(request));
-        verifyNoInteractions(remote);
+        verifyNoInteractions(vehicleClient, partClient);
     }
 
     @Test
-    void propagatesMissingVehicle() {
-        Mockito.doThrow(new ResourceNotFoundException("车辆不存在: v1"))
-            .when(remote).validateVehicle("v1");
+    void missingVehicleDoesNotReservePart() {
+        doThrow(mock(FeignException.NotFound.class)).when(vehicleClient).findById("v1");
 
-        assertThrows(ResourceNotFoundException.class, () -> service.create(request));
+        assertThrows(FeignException.NotFound.class, () -> service.create(request));
+        verify(partClient, never()).reserve(any(), any());
     }
 
     @Test
-    void propagatesDependencyFailure() {
-        Mockito.doThrow(new DependencyUnavailableException("车辆服务不可用"))
-            .when(remote).validateVehicle("v1");
+    void unavailableVehicleDoesNotReservePart() {
+        doThrow(mock(FeignException.class)).when(vehicleClient).findById("v1");
 
-        assertThrows(DependencyUnavailableException.class, () -> service.create(request));
+        assertThrows(FeignException.class, () -> service.create(request));
+        verify(partClient, never()).reserve(any(), any());
+        verify(repository, never()).save(any());
     }
 }

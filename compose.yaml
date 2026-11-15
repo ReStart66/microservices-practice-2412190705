@@ -79,7 +79,7 @@ services:
     restart: unless-stopped
 
   vehicle-service:
-    image: maintenance-vehicle-service:week07
+    image: maintenance-vehicle-service:week08
     build:
       context: ./services/vehicle-service
     ports: ["${VEHICLE_PORT:-8081}:8081"]
@@ -100,7 +100,7 @@ services:
     restart: unless-stopped
 
   part-service:
-    image: maintenance-part-service:week07
+    image: maintenance-part-service:week08
     build:
       context: ./services/part-service
     ports: ["${PART_PORT:-8083}:8083"]
@@ -121,7 +121,7 @@ services:
     restart: unless-stopped
 
   work-order-service:
-    image: maintenance-work-order-service:week07
+    image: maintenance-work-order-service:week08
     build:
       context: ./services/work-order-service
     ports: ["${WORK_ORDER_PORT:-8082}:8082"]

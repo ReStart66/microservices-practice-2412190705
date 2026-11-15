@@ -1,5 +1,6 @@
 package com.zjgsu.lby.workorder.exception;
 
+import feign.FeignException;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,17 @@ public class ApiExceptionHandler {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Dependency unavailable", exception.getMessage());
     }
 
+    @ExceptionHandler(FeignException.class)
+    ResponseEntity<ProblemDetail> remoteFailure(FeignException exception) {
+        if (exception.status() == HttpStatus.NOT_FOUND.value()) {
+            return problem(HttpStatus.NOT_FOUND, "Resource not found", "依赖服务资源不存在");
+        }
+        if (exception.status() == HttpStatus.CONFLICT.value()) {
+            return problem(HttpStatus.CONFLICT, "Business rule violation", "依赖服务拒绝请求");
+        }
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Dependency unavailable",
+            "依赖服务不可用或调用超时");
+    }
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ProblemDetail> invalid(MethodArgumentNotValidException exception) {
         String detail = exception.getBindingResult().getFieldErrors().stream()
