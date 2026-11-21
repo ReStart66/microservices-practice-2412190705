@@ -89,6 +89,8 @@
 - 班级：计科2403
 - GitHub：ReStart66
 - 仓库用途：用于完成微服务课程的需求分析、项目实现、测试、部署和文档整理。
+
+> 运行提示：从第 09 周起，业务服务统一通过 `http://localhost:8080` 访问并携带 JWT。下文第 03～08 周中直接访问 8081～8083 的命令保留为当周实现记录；当前环境请以“第 09 周”章节为准。
 ## 第 3 周：Spring Boot 工程运行说明
 
 ### Java 与 Maven 要求
@@ -594,3 +596,134 @@ docker compose up -d --scale part-service=1
 
 - 服务通信设计：`docs/service-communication.md`
 - 周记录与截图：`docs/homework/week-08/`
+## 第 09 周：API 网关与 JWT 认证授权
+
+第 09 周新增：
+
+- `services/gateway-service`：统一入口、JWT 验签、角色授权和身份头防伪。
+- `services/user-service`：独立账号库、BCrypt 密码哈希和 JWT 签发。
+- `scripts/auth-test.sh`：未登录、登录、正常访问、越权、伪造身份头和端口隔离验证。
+
+当前只有网关 `8080` 和 Nacos 管理端口发布到宿主机；`8081`、`8082`、`8083`、`8084` 只在 Compose 内部网络可见。
+
+### 环境变量
+
+首次运行先创建本地环境变量文件：
+
+```bash
+cp .env.example .env
+```
+
+必须填写以下非公开值：
+
+```text
+USER_DB_PASSWORD
+JWT_SECRET
+DEMO_ADMIN_PASSWORD
+DEMO_ADVISOR_PASSWORD
+NACOS_PASSWORD
+NACOS_AUTH_TOKEN
+NACOS_AUTH_IDENTITY_VALUE
+```
+
+`JWT_SECRET` 必须是 Base64 编码且解码后至少 64 字节。不要提交真实 `.env`、密码或 Token。
+
+### 启动
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+网关健康接口：
+
+```bash
+curl.exe -i http://localhost:8080/api/health
+```
+
+预期响应：
+
+```json
+{"status":"UP","service":"gateway-service"}
+```
+
+### 测试账号与角色
+
+| 用户名 | 角色 | 密码 |
+|---|---|---|
+| `admin` | `ADMIN` | 本地 `.env` 中的 `DEMO_ADMIN_PASSWORD` |
+| `advisor` | `SERVICE_ADVISOR` | 本地 `.env` 中的 `DEMO_ADVISOR_PASSWORD` |
+
+密码只以 BCrypt 哈希形式保存在 `user_db.user_accounts`，代码和仓库不包含明文密码。
+
+### 可复制执行的业务 API
+
+以下命令适用于 Bash/Git Bash，从仓库根目录运行并读取本地 `.env`：
+
+```bash
+set -a; source .env; set +a
+
+TOKEN=$(curl -sS -X POST http://localhost:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d "{\"username\":\"admin\",\"password\":\"$DEMO_ADMIN_PASSWORD\"}" \
+  | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+
+curl.exe -i http://localhost:8080/api/vehicles \
+  -H "Authorization: Bearer $TOKEN"
+
+curl.exe -i -X POST http://localhost:8080/api/vehicles \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"ownerName":"Gateway User","plateNumber":"W09-GATEWAY-001","brand":"Volkswagen","model":"Magotan","mileage":45000}'
+```
+
+创建工单使用同一 Token；其中 `VEHICLE_ID`、`PART_ID` 来自车辆和配件创建响应：
+
+```bash
+curl.exe -i -X POST http://localhost:8080/api/work-orders \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"vehicleId":"VEHICLE_ID","partId":"PART_ID","partQuantity":1,"serviceAdvisorName":"Advisor","technicianName":"Technician","faultDescription":"Gateway demo"}'
+```
+
+`ADMIN` 可以创建车辆和配件；`SERVICE_ADVISOR` 可以读取业务数据并创建工单，但创建车辆或配件返回 `403`。
+
+### 自动化鉴权测试
+
+```bash
+bash scripts/auth-test.sh
+```
+
+脚本覆盖：
+
+- 无 Token 访问受保护接口返回 `401`
+- 伪造 `X-User-Role: ADMIN` 但没有 JWT 仍返回 `401`
+- 管理员和服务顾问登录返回 `200`
+- 有效 Token 访问受保护接口返回 `200`
+- 顾问伪造 ADMIN 头创建车辆仍返回 `403`
+- 管理员创建车辆返回 `201`
+- 下游 `8081` 未发布到宿主机
+- 成功时脚本退出码为 `0`
+
+### 服务测试
+
+```bash
+cd services/gateway-service
+mvn test
+
+cd ../user-service
+mvn test
+```
+
+原有服务回归测试：
+
+```bash
+cd ../vehicle-service && mvn test
+cd ../part-service && mvn test
+cd ../work-order-service && mvn test
+```
+
+### 第 09 周文档
+
+- 安全设计：`docs/security.md`
+- 周记录与截图：`docs/homework/week-09/`

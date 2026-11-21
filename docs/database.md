@@ -77,3 +77,19 @@ erDiagram
 
 MySQL 手工验证可使用 `monolith/scripts/sample-data.sql`。
 
+
+## 第 09 周认证数据表
+
+`user-service` 使用独立数据库 `user_db`，只拥有 `user_accounts` 表：
+
+| 字段 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| `id` | `bigint` | PK, AUTO_INCREMENT | 账号 ID |
+| `username` | `varchar(50)` | NOT NULL, UNIQUE | 登录名 |
+| `password_hash` | `varchar(100)` | NOT NULL | BCrypt 哈希，不保存明文 |
+| `role` | `varchar(30)` | NOT NULL | `ADMIN` 或 `SERVICE_ADVISOR` |
+| `display_name` | `varchar(80)` | NOT NULL | 显示名称 |
+| `enabled` | `boolean` | NOT NULL | 是否允许登录 |
+| `created_at` | `timestamp` | NOT NULL | 创建时间 |
+
+`user_accounts.password_hash` 由初始化代码对本地环境变量中的初始密码执行 BCrypt 后生成。`user-service` 不访问其他服务的数据库，其他服务也不读取账号表。

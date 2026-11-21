@@ -1,0 +1,43 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway-service
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:}
+        namespace: ${NACOS_NAMESPACE:}
+        group: PERSONAL_GROUP
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 8s
+          routes:
+            - id: user-service
+              uri: lb://user-service
+              predicates:
+                - Path=/api/auth/**,/api/users/**
+            - id: vehicle-service
+              uri: lb://vehicle-service
+              predicates:
+                - Path=/api/vehicles/**
+            - id: part-service
+              uri: lb://part-service
+              predicates:
+                - Path=/api/parts/**
+            - id: work-order-service
+              uri: lb://work-order-service
+              predicates:
+                - Path=/api/work-orders/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

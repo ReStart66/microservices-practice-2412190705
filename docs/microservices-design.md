@@ -90,3 +90,31 @@ baseUrl = instances.getFirst().getUri().toString();
 - `@Transactional` 只回滚本地数据库。
 - 配件服务成功预留库存后，如果工单服务保存本地工单失败，可能出现“远端已预留、本地无工单”的窗口。
 - 本周不实现消息、补偿、幂等去重或分布式事务，只做明确的失败处理和一致性说明。
+
+## 第 09 周统一入口与认证服务
+
+新增两个服务和独立数据边界：
+
+| 服务 | 容器端口 | 独立数据库 | 职责 |
+|---|---:|---|---|
+| `gateway-service` | 8080 | 无 | 统一入口、JWT 验签、角色授权、可信身份头 |
+| `user-service` | 8084 | `user_db` | 账号、BCrypt 密码哈希、JWT 签发 |
+
+第 09 周后的调用关系：
+
+```mermaid
+flowchart LR
+    Client[Client] -->|8080| Gateway[gateway-service]
+    Gateway -->|/api/auth, /api/users| User[user-service]
+    Gateway -->|/api/vehicles| Vehicle[vehicle-service]
+    Gateway -->|/api/parts| Part[part-service]
+    Gateway -->|/api/work-orders| WorkOrder[work-order-service]
+    WorkOrder -->|OpenFeign| Vehicle
+    WorkOrder -->|OpenFeign| Part
+    User --> UserDB[(user_db)]
+    Vehicle --> VDB[(vehicle_db)]
+    Part --> PDB[(part_db)]
+    WorkOrder --> WDB[(work_order_db)]
+```
+
+所有服务继续注册到 Nacos 默认命名空间的 `PERSONAL_GROUP`。网关通过 `lb://<service-name>` 路由，不使用固定容器 IP。8081、8082、8083、8084 不再发布到宿主机，只有网关和 Nacos 管理端口可从本机访问。
