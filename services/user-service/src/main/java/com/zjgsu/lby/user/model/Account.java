@@ -34,6 +34,9 @@ public class Account {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    @Column(name = "disabled_at")
+    private Instant disabledAt;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -54,12 +57,20 @@ public class Account {
         }
     }
 
+    public void disable() {
+        if (enabled) {
+            enabled = false;
+            disabledAt = Instant.now();
+        }
+    }
+
     public Long getId() { return id; }
     public String getUsername() { return username; }
     public String getPasswordHash() { return passwordHash; }
     public Role getRole() { return role; }
     public String getDisplayName() { return displayName; }
     public boolean isEnabled() { return enabled; }
+    public Instant getDisabledAt() { return disabledAt; }
     public Instant getCreatedAt() { return createdAt; }
 
     public enum Role {

@@ -86,4 +86,36 @@ class AuthenticationFilterTest {
         filter.filter(health, ignored -> Mono.empty()).block();
         assertNull(health.getResponse().getStatusCode());
     }
+
+    @Test
+    void advisorCannotArchiveDataOrManageAccounts() {
+        String token = token("SERVICE_ADVISOR", Instant.now().plusSeconds(60));
+        var archivesVehicle = MockServerWebExchange.from(MockServerHttpRequest
+            .method(HttpMethod.DELETE, "/api/vehicles/v1")
+            .header("Authorization", "Bearer " + token));
+        filter.filter(archivesVehicle, ignored -> Mono.empty()).block();
+        assertEquals(HttpStatus.FORBIDDEN, archivesVehicle.getResponse().getStatusCode());
+
+        var archivesPart = MockServerWebExchange.from(MockServerHttpRequest
+            .method(HttpMethod.DELETE, "/api/parts/p1")
+            .header("Authorization", "Bearer " + token));
+        filter.filter(archivesPart, ignored -> Mono.empty()).block();
+        assertEquals(HttpStatus.FORBIDDEN, archivesPart.getResponse().getStatusCode());
+
+        var listsUsers = MockServerWebExchange.from(MockServerHttpRequest.get("/api/users")
+            .header("Authorization", "Bearer " + token));
+        filter.filter(listsUsers, ignored -> Mono.empty()).block();
+        assertEquals(HttpStatus.FORBIDDEN, listsUsers.getResponse().getStatusCode());
+
+        var disablesUser = MockServerWebExchange.from(MockServerHttpRequest
+            .method(HttpMethod.PATCH, "/api/users/2/disable")
+            .header("Authorization", "Bearer " + token));
+        filter.filter(disablesUser, ignored -> Mono.empty()).block();
+        assertEquals(HttpStatus.FORBIDDEN, disablesUser.getResponse().getStatusCode());
+
+        var me = MockServerWebExchange.from(MockServerHttpRequest.get("/api/users/me")
+            .header("Authorization", "Bearer " + token));
+        filter.filter(me, ignored -> Mono.empty()).block();
+        assertNull(me.getResponse().getStatusCode());
+    }
 }

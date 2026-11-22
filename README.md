@@ -727,3 +727,27 @@ cd ../work-order-service && mvn test
 
 - 安全设计：`docs/security.md`
 - 周记录与截图：`docs/homework/week-09/`
+
+## 删除与归档
+
+补充了账号停用、车辆/配件软删除和工单取消流程，详细说明见 `docs/deletion-archive.md`。
+
+主要接口：
+
+```text
+GET    /api/users
+PATCH  /api/users/{id}/disable
+DELETE /api/vehicles/{id}
+DELETE /api/parts/{id}
+POST   /api/work-orders/{id}/cancel
+```
+
+规则：
+
+- 登录账号采用停用，不物理删除。
+- 管理员不能停用自己或最后一个启用的管理员。
+- 车辆存在活跃工单时不能删除。
+- 配件存在库存预留时不能删除。
+- 工单只允许从 `CREATED` 取消，取消后释放配件预留。
+- 配件释放以工单 ID 作为幂等键，重复取消不会重复释放库存。
+- 账号管理、车辆删除和配件删除仅允许 `ADMIN`；工单取消允许 `ADMIN` 和 `SERVICE_ADVISOR`。

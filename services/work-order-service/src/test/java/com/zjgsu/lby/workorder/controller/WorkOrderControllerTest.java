@@ -51,4 +51,14 @@ class WorkOrderControllerTest {
             .andExpect(status().isServiceUnavailable())
             .andExpect(jsonPath("$.title").value("Dependency unavailable"));
     }
+
+    @Test
+    void cancelsWorkOrder() throws Exception {
+        WorkOrder order = new WorkOrder("w1", "v1", "p1", 2, "Advisor", "Technician", "Engine noise");
+        order.cancel();
+        given(workOrders.cancel("w1")).willReturn(order);
+        mvc.perform(post("/api/work-orders/w1/cancel"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
 }

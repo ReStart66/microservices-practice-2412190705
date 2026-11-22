@@ -63,8 +63,8 @@ JWT 使用 HS512 签名，至少保存以下声明：
 
 | 账号 | 角色 | 权限 |
 |---|---|---|
-| `admin` | `ADMIN` | 读取全部业务数据；创建车辆、配件和工单 |
-| `advisor` | `SERVICE_ADVISOR` | 读取全部业务数据；创建和完成工单；不能创建车辆或配件 |
+| `admin` | `ADMIN` | 读取全部业务数据；创建、取消工单；停用账号；归档车辆和配件 |
+| `advisor` | `SERVICE_ADVISOR` | 读取全部业务数据；创建、完成和取消工单；不能管理账号或删除车辆、配件 |
 
 测试密码不写入代码或文档，由本地 `.env` 中的 `DEMO_ADMIN_PASSWORD` 和 `DEMO_ADVISOR_PASSWORD` 提供。首次启动时由 `DemoAccounts` 使用 BCrypt 哈希后写入 `user_accounts` 表。
 
@@ -107,3 +107,11 @@ X-Display-Name: <displayName>
 Compose 只发布网关、Nacos 控制台和 Nacos SDK 所需端口，不发布 8081、8082、8083、8084。宿主机访问 `http://localhost:8081/api/vehicles` 会连接失败，业务请求必须从 `http://localhost:8080` 进入。
 
 网关会清理不可信身份头。生产环境还应进一步使用 Kubernetes NetworkPolicy、安全组或 mTLS，使下游服务只接受网关和明确允许的服务间调用；不能把“服务位于内网”作为唯一的长期安全边界。
+## 删除与归档权限
+
+- `GET /api/users`、`PATCH /api/users/{id}/disable`：仅 `ADMIN`。
+- `DELETE /api/vehicles/{id}`、`DELETE /api/parts/{id}`：仅 `ADMIN`。
+- `POST /api/work-orders/{id}/cancel`：`ADMIN` 和 `SERVICE_ADVISOR`。
+- `GET /api/users/me`：两种角色均可访问。
+
+服务顾问即使伪造管理员身份头，网关仍会按 JWT 中的真实角色返回 `403`。

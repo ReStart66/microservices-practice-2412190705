@@ -38,6 +38,11 @@ public class WorkOrderController {
         return workOrders.findAll(vehicleId).stream().map(WorkOrderResponse::from).toList();
     }
 
+    @GetMapping("/internal/active-exists")
+    public boolean hasActiveOrders(@RequestParam String vehicleId) {
+        return workOrders.hasActiveOrders(vehicleId);
+    }
+
     @GetMapping("/{id}")
     public WorkOrderResponse findById(@PathVariable String id) {
         return WorkOrderResponse.from(workOrders.findById(id));
@@ -46,5 +51,10 @@ public class WorkOrderController {
     @PatchMapping("/{id}/complete")
     public WorkOrderResponse complete(@PathVariable String id) {
         return WorkOrderResponse.from(workOrders.complete(id));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public WorkOrderResponse cancel(@PathVariable String id) {
+        return WorkOrderResponse.from(workOrders.cancel(id));
     }
 }

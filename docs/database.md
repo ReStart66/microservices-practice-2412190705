@@ -93,3 +93,24 @@ MySQL 手工验证可使用 `monolith/scripts/sample-data.sql`。
 | `created_at` | `timestamp` | NOT NULL | 创建时间 |
 
 `user_accounts.password_hash` 由初始化代码对本地环境变量中的初始密码执行 BCrypt 后生成。`user-service` 不访问其他服务的数据库，其他服务也不读取账号表。
+
+## 删除与归档相关变更
+
+| 表 | 新增字段/表 | 说明 |
+|---|---|---|
+| `user_accounts` | `disabled_at` | 账号停用时间，账号不物理删除 |
+| `vehicles` | `active`、`deleted_at` | 车辆软删除标记 |
+| `parts` | `active`、`deleted_at` | 配件软删除标记 |
+| `work_orders` | `cancelled_at`、`CANCELLED` 状态 | 工单取消时间 |
+| `part_reservations` | 新表 | 按工单 ID 保存配件预留，支持幂等释放 |
+
+`part_reservations` 字段：
+
+| 字段 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| `work_order_id` | `varchar(36)` | PK | 工单 ID，也是幂等键 |
+| `part_id` | `varchar(36)` | NOT NULL | 配件 ID |
+| `quantity` | `int` | NOT NULL | 预留数量 |
+| `status` | `varchar(20)` | NOT NULL | `ACTIVE` 或 `RELEASED` |
+| `created_at` | `timestamp` | NOT NULL | 预留时间 |
+| `released_at` | `timestamp` | NULL | 释放时间 |

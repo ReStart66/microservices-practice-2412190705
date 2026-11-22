@@ -23,6 +23,10 @@ public class Vehicle {
     private String model;
     @Column(nullable = false)
     private int mileage;
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean active = true;
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -39,11 +43,20 @@ public class Vehicle {
         this.createdAt = Instant.now();
     }
 
+    public void archive() {
+        if (active) {
+            active = false;
+            deletedAt = Instant.now();
+        }
+    }
+
     public String getId() { return id; }
     public String getOwnerName() { return ownerName; }
     public String getPlateNumber() { return plateNumber; }
     public String getBrand() { return brand; }
     public String getModel() { return model; }
     public int getMileage() { return mileage; }
+    public boolean isActive() { return active; }
+    public Instant getDeletedAt() { return deletedAt; }
     public Instant getCreatedAt() { return createdAt; }
 }

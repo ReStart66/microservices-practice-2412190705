@@ -81,6 +81,21 @@ status=$(request GET "/api/parts/$part_id" "$TMP_DIR/part-read.json" "$token")
 [ "$status" = "200" ] || fail "part query expected 200, got $status"
 grep -q '"reservedQuantity":2' "$TMP_DIR/part-read.json" || fail 'reserved quantity is not 2'
 
+status=$(request DELETE "/api/parts/$part_id" "$TMP_DIR/part-delete-blocked.json" "$token")
+[ "$status" = "409" ] || fail "part with reservation expected 409 on delete, got $status"
+
+echo '=== idempotent work-order cancellation ==='
+status=$(request POST "/api/work-orders/$order_id/cancel" "$TMP_DIR/cancel.json" "$token")
+[ "$status" = "200" ] || { cat "$TMP_DIR/cancel.json"; fail "cancel work order expected 200, got $status"; }
+grep -q '"status":"CANCELLED"' "$TMP_DIR/cancel.json" || fail 'work order status is not CANCELLED'
+
+status=$(request POST "/api/work-orders/$order_id/cancel" "$TMP_DIR/cancel-again.json" "$token")
+[ "$status" = "200" ] || fail "repeated cancel expected 200, got $status"
+
+status=$(request GET "/api/parts/$part_id" "$TMP_DIR/part-released.json" "$token")
+[ "$status" = "200" ] || fail "part query after cancel expected 200, got $status"
+grep -q '"reservedQuantity":0' "$TMP_DIR/part-released.json" || fail 'reserved quantity was not released'
+
 recovery_body=$(printf '{"vehicleId":"%s","partId":"%s","partQuantity":1,"serviceAdvisorName":"Advisor","technicianName":"Technician","faultDescription":"Feign recovery flow"}' "$vehicle_id_2" "$part_id")
 
 echo '=== vehicle-service unavailable ==='
@@ -111,5 +126,13 @@ recovered_id=$(extract_id "$TMP_DIR/recovered.json")
 [ -n "$recovered_id" ] || fail "recovered work order id not found"
 status=$(request GET "/api/work-orders/$recovered_id" "$TMP_DIR/recovered-read.json" "$token")
 [ "$status" = "200" ] || fail "recovered work order query expected 200, got $status"
+
+status=$(request POST "/api/work-orders/$recovered_id/cancel" "$TMP_DIR/recovered-cancel.json" "$token")
+[ "$status" = "200" ] || fail "recovered work order cancel expected 200, got $status"
+
+status=$(request DELETE "/api/parts/$part_id" "$TMP_DIR/part-archive.json" "$token")
+[ "$status" = "204" ] || fail "part without reservation expected 204 on delete, got $status"
+status=$(request GET "/api/parts/$part_id" "$TMP_DIR/part-deleted.json" "$token")
+[ "$status" = "404" ] || fail "soft-deleted part expected 404, got $status"
 
 echo 'E2E TEST PASSED'

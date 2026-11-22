@@ -39,6 +39,10 @@ request() {
   curl "${args[@]}"
 }
 
+extract_id() {
+  sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$1" | head -n 1
+}
+
 expect_status() {
   local expected="$1"
   local actual="$2"
@@ -94,6 +98,19 @@ status=$(request GET /api/users/me "$TMP_DIR/advisor-me.json" "$advisor_token")
 expect_status 200 "$status" 'gateway-injected user identity'
 grep -q '"username":"advisor"' "$TMP_DIR/advisor-me.json" || fail 'verified username was not forwarded'
 grep -q '"role":"SERVICE_ADVISOR"' "$TMP_DIR/advisor-me.json" || fail 'verified role was not forwarded'
+status=$(request GET /api/users "$TMP_DIR/advisor-users.json" "$advisor_token")
+expect_status 403 "$status" 'advisor cannot list accounts'
+
+status=$(request GET /api/users "$TMP_DIR/admin-users.json" "$admin_token")
+expect_status 200 "$status" 'admin lists accounts'
+
+status=$(request GET /api/users/me "$TMP_DIR/admin-me.json" "$admin_token")
+expect_status 200 "$status" 'admin reads own identity'
+admin_id=$(sed -n 's/.*"id":"\([0-9]*\)".*/\1/p' "$TMP_DIR/admin-me.json" | head -n 1)
+[ -n "$admin_id" ] || fail 'admin id not found'
+
+status=$(request PATCH "/api/users/$admin_id/disable" "$TMP_DIR/self-disable.json" "$admin_token")
+expect_status 409 "$status" 'admin cannot disable own account'
 
 suffix=$(date +%s)
 vehicle_body=$(printf '{"ownerName":"Auth Tester","plateNumber":"AUTH-%s","brand":"Volkswagen","model":"Magotan","mileage":32000}' "$suffix")
@@ -109,6 +126,17 @@ grep -q '"error":"forbidden"' "$TMP_DIR/advisor-forbidden.json" || fail '403 res
 
 status=$(request POST /api/vehicles "$TMP_DIR/admin-created.json" "$admin_token" "$vehicle_body")
 expect_status 201 "$status" 'admin creates vehicle'
+vehicle_id=$(extract_id "$TMP_DIR/admin-created.json")
+[ -n "$vehicle_id" ] || fail 'created vehicle id not found'
+
+status=$(request DELETE "/api/vehicles/$vehicle_id" "$TMP_DIR/advisor-archive.json" "$advisor_token")
+expect_status 403 "$status" 'advisor cannot soft-delete vehicle'
+
+status=$(request DELETE "/api/vehicles/$vehicle_id" "$TMP_DIR/admin-archive.json" "$admin_token")
+expect_status 204 "$status" 'admin soft-deletes vehicle'
+
+status=$(request GET "/api/vehicles/$vehicle_id" "$TMP_DIR/deleted-vehicle.json" "$admin_token")
+expect_status 404 "$status" 'soft-deleted vehicle is hidden'
 
 echo '=== direct downstream exposure ==='
 if curl -fsS --connect-timeout 2 --max-time 3 "http://127.0.0.1:8081/api/vehicles" >/dev/null 2>&1; then

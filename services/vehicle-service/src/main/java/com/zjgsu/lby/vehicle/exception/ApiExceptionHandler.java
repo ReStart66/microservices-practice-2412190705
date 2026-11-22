@@ -1,5 +1,6 @@
 package com.zjgsu.lby.vehicle.exception;
 
+import feign.FeignException;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,17 @@ public class ApiExceptionHandler {
     @ExceptionHandler(BusinessRuleException.class)
     ResponseEntity<ProblemDetail> conflict(BusinessRuleException exception) {
         return problem(HttpStatus.CONFLICT, "Business rule violation", exception.getMessage());
+    }
+
+    @ExceptionHandler(DependencyUnavailableException.class)
+    ResponseEntity<ProblemDetail> unavailable(DependencyUnavailableException exception) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Dependency unavailable", exception.getMessage());
+    }
+
+    @ExceptionHandler(FeignException.class)
+    ResponseEntity<ProblemDetail> remoteFailure(FeignException exception) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Dependency unavailable",
+            "工单服务不可用或调用超时");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

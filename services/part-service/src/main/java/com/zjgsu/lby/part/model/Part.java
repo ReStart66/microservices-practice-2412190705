@@ -21,6 +21,10 @@ public class Part {
     private int stockQuantity;
     @Column(name = "reserved_quantity", nullable = false)
     private int reservedQuantity;
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean active = true;
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -46,6 +50,23 @@ public class Part {
         reservedQuantity += quantity;
     }
 
+    public void release(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("释放数量必须大于 0");
+        }
+        if (reservedQuantity < quantity) {
+            throw new IllegalStateException("释放数量不能超过已预留数量");
+        }
+        reservedQuantity -= quantity;
+    }
+
+    public void archive() {
+        if (active) {
+            active = false;
+            deletedAt = Instant.now();
+        }
+    }
+
     public int availableQuantity() {
         return stockQuantity - reservedQuantity;
     }
@@ -55,5 +76,7 @@ public class Part {
     public String getName() { return name; }
     public int getStockQuantity() { return stockQuantity; }
     public int getReservedQuantity() { return reservedQuantity; }
+    public boolean isActive() { return active; }
+    public Instant getDeletedAt() { return deletedAt; }
     public Instant getCreatedAt() { return createdAt; }
 }

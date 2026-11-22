@@ -19,6 +19,7 @@ import com.zjgsu.lby.workorder.model.WorkOrder;
 import com.zjgsu.lby.workorder.model.WorkOrderStatus;
 import com.zjgsu.lby.workorder.repository.WorkOrderRepository;
 import feign.FeignException;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -70,5 +71,37 @@ class WorkOrderServiceTest {
         assertThrows(FeignException.class, () -> service.create(request));
         verify(partClient, never()).reserve(any(), any());
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void cancelsCreatedOrderAndReleasesReservation() {
+        WorkOrder order = new WorkOrder("w1", "v1", "p1", 2, "Advisor", "Technician", "Engine noise");
+        given(repository.findById("w1")).willReturn(Optional.of(order));
+        given(repository.save(order)).willReturn(order);
+
+        WorkOrder cancelled = service.cancel("w1");
+
+        assertEquals(WorkOrderStatus.CANCELLED, cancelled.getStatus());
+        verify(partClient).release(org.mockito.ArgumentMatchers.eq("w1"), any());
+        verify(repository).save(order);
+    }
+
+    @Test
+    void repeatedCancelDoesNotReleaseTwice() {
+        WorkOrder order = new WorkOrder("w1", "v1", "p1", 2, "Advisor", "Technician", "Engine noise");
+        order.cancel();
+        given(repository.findById("w1")).willReturn(Optional.of(order));
+
+        assertEquals(WorkOrderStatus.CANCELLED, service.cancel("w1").getStatus());
+        verify(partClient, never()).release(any(), any());
+    }
+
+    @Test
+    void releasesReservationWhenLocalSaveFails() {
+        given(vehicleClient.findById("v1")).willReturn(new VehicleSummary("v1", "A12345", "Owner"));
+        doThrow(new RuntimeException("db failed")).when(repository).save(any(WorkOrder.class));
+
+        assertThrows(RuntimeException.class, () -> service.create(request));
+        verify(partClient).release(any(), any());
     }
 }

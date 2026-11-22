@@ -2,6 +2,7 @@ package com.zjgsu.lby.part.controller;
 
 import com.zjgsu.lby.part.dto.PartCreateRequest;
 import com.zjgsu.lby.part.dto.PartResponse;
+import com.zjgsu.lby.part.dto.ReleaseReservationRequest;
 import com.zjgsu.lby.part.dto.ReservationRequest;
 import com.zjgsu.lby.part.model.Part;
 import com.zjgsu.lby.part.service.PartService;
@@ -9,6 +10,7 @@ import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,7 +47,20 @@ public class PartController {
     @PostMapping("/{id}/reservations")
     public ResponseEntity<Void> reserve(@PathVariable String id,
                                         @Valid @RequestBody ReservationRequest request) {
-        parts.reserve(id, request.quantity());
+        parts.reserve(id, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reservations/{workOrderId}/release")
+    public ResponseEntity<Void> release(@PathVariable String workOrderId,
+                                        @Valid @RequestBody ReleaseReservationRequest request) {
+        parts.release(workOrderId, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> archive(@PathVariable String id) {
+        parts.archive(id);
         return ResponseEntity.noContent().build();
     }
 }

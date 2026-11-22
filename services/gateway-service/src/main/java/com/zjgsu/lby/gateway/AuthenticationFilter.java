@@ -96,8 +96,18 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
     }
 
     private boolean isAdminOnly(String method, String path) {
-        return "POST".equals(method)
-            && ("/api/vehicles".equals(path) || "/api/parts".equals(path));
+        if ("POST".equals(method)
+                && ("/api/vehicles".equals(path) || "/api/parts".equals(path))) {
+            return true;
+        }
+        if ("DELETE".equals(method)
+                && (path.startsWith("/api/vehicles/") || path.startsWith("/api/parts/"))) {
+            return true;
+        }
+        if ("GET".equals(method) && "/api/users".equals(path)) {
+            return true;
+        }
+        return "PATCH".equals(method) && path.matches("^/api/users/[^/]+/disable/?$");
     }
 
     private Mono<Void> reject(ServerWebExchange exchange, HttpStatus status,

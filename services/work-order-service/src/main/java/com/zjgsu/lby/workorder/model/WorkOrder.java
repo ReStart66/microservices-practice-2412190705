@@ -34,6 +34,8 @@ public class WorkOrder {
     private Instant createdAt;
     @Column(name = "completed_at")
     private Instant completedAt;
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
 
     protected WorkOrder() {
     }
@@ -56,6 +58,11 @@ public class WorkOrder {
         this.completedAt = Instant.now();
     }
 
+    public void cancel() {
+        this.status = WorkOrderStatus.CANCELLED;
+        this.cancelledAt = Instant.now();
+    }
+
     public String getId() { return id; }
     public String getVehicleId() { return vehicleId; }
     public String getPartId() { return partId; }
@@ -66,4 +73,5 @@ public class WorkOrder {
     public WorkOrderStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getCompletedAt() { return completedAt; }
+    public Instant getCancelledAt() { return cancelledAt; }
 }

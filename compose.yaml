@@ -121,7 +121,7 @@ services:
     restart: unless-stopped
 
   vehicle-service:
-    image: maintenance-vehicle-service:week08
+    image: maintenance-vehicle-service:week09
     build:
       context: ./services/vehicle-service
     expose: ["8081"]
@@ -142,7 +142,7 @@ services:
     restart: unless-stopped
 
   part-service:
-    image: maintenance-part-service:week08
+    image: maintenance-part-service:week09
     build:
       context: ./services/part-service
     expose: ["8083"]
@@ -163,7 +163,7 @@ services:
     restart: unless-stopped
 
   work-order-service:
-    image: maintenance-work-order-service:week08
+    image: maintenance-work-order-service:week09
     build:
       context: ./services/work-order-service
     expose: ["8082"]

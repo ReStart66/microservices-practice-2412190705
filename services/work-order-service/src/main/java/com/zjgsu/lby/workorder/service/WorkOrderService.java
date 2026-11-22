@@ -5,6 +5,7 @@ import com.zjgsu.lby.workorder.client.VehicleClient;
 import com.zjgsu.lby.workorder.client.VehicleSummary;
 import com.zjgsu.lby.workorder.dto.WorkOrderCreateRequest;
 import com.zjgsu.lby.workorder.dto.PartReservationRequest;
+import com.zjgsu.lby.workorder.dto.ReleaseReservationRequest;
 import com.zjgsu.lby.workorder.exception.BusinessRuleException;
 import com.zjgsu.lby.workorder.exception.DependencyUnavailableException;
 import com.zjgsu.lby.workorder.exception.ResourceNotFoundException;
@@ -43,10 +44,21 @@ public class WorkOrderService {
         if (vehicle == null) {
             throw new DependencyUnavailableException("车辆服务返回空响应");
         }
-        partClient.reserve(request.partId(), new PartReservationRequest(request.partQuantity()));
-        return workOrders.save(new WorkOrder(UUID.randomUUID().toString(), request.vehicleId(),
-            request.partId(), request.partQuantity(), request.serviceAdvisorName().trim(),
-            request.technicianName().trim(), request.faultDescription().trim()));
+        String workOrderId = UUID.randomUUID().toString();
+        partClient.reserve(request.partId(),
+            new PartReservationRequest(workOrderId, request.partQuantity()));
+        try {
+            return workOrders.save(new WorkOrder(workOrderId, request.vehicleId(), request.partId(),
+                request.partQuantity(), request.serviceAdvisorName().trim(),
+                request.technicianName().trim(), request.faultDescription().trim()));
+        } catch (RuntimeException exception) {
+            try {
+                partClient.release(workOrderId, new ReleaseReservationRequest(request.partId(), request.partQuantity()));
+            } catch (RuntimeException compensationFailure) {
+                exception.addSuppressed(compensationFailure);
+            }
+            throw exception;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -63,13 +75,32 @@ public class WorkOrderService {
             .orElseThrow(() -> new ResourceNotFoundException("维修工单不存在: " + id));
     }
 
+    @Transactional(readOnly = true)
+    public boolean hasActiveOrders(String vehicleId) {
+        return workOrders.existsByVehicleIdAndStatusIn(vehicleId, ACTIVE_STATUSES);
+    }
+
     @Transactional
     public WorkOrder complete(String id) {
         WorkOrder workOrder = findById(id);
-        if (workOrder.getStatus() == WorkOrderStatus.COMPLETED) {
-            throw new BusinessRuleException("维修工单已经完成，不能重复完成: " + id);
+        if (workOrder.getStatus() != WorkOrderStatus.CREATED) {
+            throw new BusinessRuleException("只有 CREATED 状态的工单可以完成: " + id);
         }
         workOrder.complete();
+        return workOrders.save(workOrder);
+    }
+
+    @Transactional
+    public WorkOrder cancel(String id) {
+        WorkOrder workOrder = findById(id);
+        if (workOrder.getStatus() == WorkOrderStatus.CANCELLED) {
+            return workOrder;
+        }
+        if (workOrder.getStatus() != WorkOrderStatus.CREATED) {
+            throw new BusinessRuleException("只有 CREATED 状态的工单可以取消: " + id);
+        }
+        partClient.release(id, new ReleaseReservationRequest(workOrder.getPartId(), workOrder.getPartQuantity()));
+        workOrder.cancel();
         return workOrders.save(workOrder);
     }
 }
