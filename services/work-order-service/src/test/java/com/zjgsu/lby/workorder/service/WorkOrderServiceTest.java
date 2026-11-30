@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import com.zjgsu.lby.workorder.client.PartClient;
 import com.zjgsu.lby.workorder.client.VehicleClient;
 import com.zjgsu.lby.workorder.client.VehicleSummary;
+import com.zjgsu.lby.workorder.config.WorkOrderSettings;
 import com.zjgsu.lby.workorder.dto.WorkOrderCreateRequest;
 import com.zjgsu.lby.workorder.exception.BusinessRuleException;
 import com.zjgsu.lby.workorder.model.WorkOrder;
@@ -27,8 +28,9 @@ class WorkOrderServiceTest {
     private final WorkOrderRepository repository = mock(WorkOrderRepository.class);
     private final VehicleClient vehicleClient = mock(VehicleClient.class);
     private final PartClient partClient = mock(PartClient.class);
+    private final WorkOrderSettings settings = mock(WorkOrderSettings.class);
     private final WorkOrderService service =
-        new WorkOrderService(repository, vehicleClient, partClient);
+        new WorkOrderService(repository, vehicleClient, partClient, settings);
 
     private final WorkOrderCreateRequest request = new WorkOrderCreateRequest(
         "v1", "p1", 2, "Advisor", "Technician", "Engine noise");
@@ -98,6 +100,7 @@ class WorkOrderServiceTest {
 
     @Test
     void releasesReservationWhenLocalSaveFails() {
+        given(settings.compensationEnabled()).willReturn(true);
         given(vehicleClient.findById("v1")).willReturn(new VehicleSummary("v1", "A12345", "Owner"));
         doThrow(new RuntimeException("db failed")).when(repository).save(any(WorkOrder.class));
 

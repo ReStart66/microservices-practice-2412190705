@@ -4,11 +4,13 @@ import com.zjgsu.lby.part.dto.PartCreateRequest;
 import com.zjgsu.lby.part.dto.PartResponse;
 import com.zjgsu.lby.part.dto.ReleaseReservationRequest;
 import com.zjgsu.lby.part.dto.ReservationRequest;
+import com.zjgsu.lby.part.config.PartSettings;
 import com.zjgsu.lby.part.model.Part;
 import com.zjgsu.lby.part.service.PartService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/parts")
 public class PartController {
     private final PartService parts;
+    private final PartSettings settings;
 
-    public PartController(PartService parts) {
+    public PartController(PartService parts, PartSettings settings) {
         this.parts = parts;
+        this.settings = settings;
     }
 
     @PostMapping
@@ -32,6 +36,14 @@ public class PartController {
         Part part = parts.create(request);
         return ResponseEntity.created(URI.create("/api/parts/" + part.getId()))
             .body(PartResponse.from(part));
+    }
+
+    @GetMapping("/config")
+    public Map<String, Object> config() {
+        return Map.of(
+            "environment", settings.environment(),
+            "lowStockThreshold", settings.lowStockThreshold()
+        );
     }
 
     @GetMapping

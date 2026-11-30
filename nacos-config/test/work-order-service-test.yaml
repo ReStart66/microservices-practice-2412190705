@@ -1,0 +1,4 @@
+maintenance:
+  environment: test
+  work-order:
+    compensation-enabled: false

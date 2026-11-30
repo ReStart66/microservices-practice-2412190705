@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.zjgsu.lby.workorder.config.WorkOrderSettings;
 import com.zjgsu.lby.workorder.exception.DependencyUnavailableException;
 import com.zjgsu.lby.workorder.model.WorkOrder;
 import com.zjgsu.lby.workorder.service.WorkOrderService;
@@ -20,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class WorkOrderControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean WorkOrderService workOrders;
+    @MockitoBean WorkOrderSettings settings;
 
     private static final String BODY = """
         {"vehicleId":"v1","partId":"p1","partQuantity":2,

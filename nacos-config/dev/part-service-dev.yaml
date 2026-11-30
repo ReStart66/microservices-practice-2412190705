@@ -1,0 +1,4 @@
+maintenance:
+  environment: dev
+  part:
+    low-stock-threshold: 5

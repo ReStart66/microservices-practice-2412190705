@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: gateway-service
+  config:
+    import:
+      - "optional:nacos:gateway-service-${CONFIG_ENV:dev}.yaml?group=PERSONAL_GROUP&refreshEnabled=true"
   cloud:
     nacos:
       discovery:
@@ -12,12 +15,15 @@ spring:
         password: ${NACOS_PASSWORD:}
         namespace: ${NACOS_NAMESPACE:}
         group: PERSONAL_GROUP
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:}
+        namespace: ${NACOS_NAMESPACE:}
+        group: PERSONAL_GROUP
     gateway:
       server:
         webflux:
-          httpclient:
-            connect-timeout: 3000
-            response-timeout: 8s
           routes:
             - id: user-service
               uri: lb://user-service

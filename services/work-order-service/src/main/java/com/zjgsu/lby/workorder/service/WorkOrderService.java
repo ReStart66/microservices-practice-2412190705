@@ -1,6 +1,7 @@
 package com.zjgsu.lby.workorder.service;
 
 import com.zjgsu.lby.workorder.client.PartClient;
+import com.zjgsu.lby.workorder.config.WorkOrderSettings;
 import com.zjgsu.lby.workorder.client.VehicleClient;
 import com.zjgsu.lby.workorder.client.VehicleSummary;
 import com.zjgsu.lby.workorder.dto.WorkOrderCreateRequest;
@@ -27,12 +28,14 @@ public class WorkOrderService {
     private final WorkOrderRepository workOrders;
     private final VehicleClient vehicleClient;
     private final PartClient partClient;
+    private final WorkOrderSettings settings;
 
     public WorkOrderService(WorkOrderRepository workOrders, VehicleClient vehicleClient,
-                            PartClient partClient) {
+                            PartClient partClient, WorkOrderSettings settings) {
         this.workOrders = workOrders;
         this.vehicleClient = vehicleClient;
         this.partClient = partClient;
+        this.settings = settings;
     }
 
     @Transactional
@@ -52,10 +55,13 @@ public class WorkOrderService {
                 request.partQuantity(), request.serviceAdvisorName().trim(),
                 request.technicianName().trim(), request.faultDescription().trim()));
         } catch (RuntimeException exception) {
-            try {
-                partClient.release(workOrderId, new ReleaseReservationRequest(request.partId(), request.partQuantity()));
-            } catch (RuntimeException compensationFailure) {
-                exception.addSuppressed(compensationFailure);
+            if (settings.compensationEnabled()) {
+                try {
+                    partClient.release(workOrderId,
+                        new ReleaseReservationRequest(request.partId(), request.partQuantity()));
+                } catch (RuntimeException compensationFailure) {
+                    exception.addSuppressed(compensationFailure);
+                }
             }
             throw exception;
         }

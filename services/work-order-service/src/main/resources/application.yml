@@ -4,15 +4,20 @@ server:
 spring:
   application:
     name: work-order-service
+  config:
+    import:
+      - "optional:nacos:common-mysql.yaml?group=PERSONAL_GROUP"
+      - "optional:nacos:common-feign.yaml?group=PERSONAL_GROUP"
+      - "optional:nacos:work-order-service-${CONFIG_ENV:dev}.yaml?group=PERSONAL_GROUP&refreshEnabled=true"
   cloud:
-    openfeign:
-      client:
-        config:
-          default:
-            connectTimeout: 3000
-            readTimeout: 5000
     nacos:
       discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:}
+        namespace: ${NACOS_NAMESPACE:}
+        group: PERSONAL_GROUP
+      config:
         server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
         username: ${NACOS_USERNAME:nacos}
         password: ${NACOS_PASSWORD:}

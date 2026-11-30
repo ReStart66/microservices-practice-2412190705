@@ -4,9 +4,19 @@ server:
 spring:
   application:
     name: part-service
+  config:
+    import:
+      - "optional:nacos:common-mysql.yaml?group=PERSONAL_GROUP"
+      - "optional:nacos:part-service-${CONFIG_ENV:dev}.yaml?group=PERSONAL_GROUP&refreshEnabled=true"
   cloud:
     nacos:
       discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:}
+        namespace: ${NACOS_NAMESPACE:}
+        group: PERSONAL_GROUP
+      config:
         server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
         username: ${NACOS_USERNAME:nacos}
         password: ${NACOS_PASSWORD:}

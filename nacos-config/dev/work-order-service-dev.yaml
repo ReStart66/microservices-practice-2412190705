@@ -1,0 +1,4 @@
+maintenance:
+  environment: dev
+  work-order:
+    compensation-enabled: true

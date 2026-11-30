@@ -751,3 +751,35 @@ POST   /api/work-orders/{id}/cancel
 - 工单只允许从 `CREATED` 取消，取消后释放配件预留。
 - 配件释放以工单 ID 作为幂等键，重复取消不会重复释放库存。
 - 账号管理、车辆删除和配件删除仅允许 `ADMIN`；工单取消允许 `ADMIN` 和 `SERVICE_ADVISOR`。
+
+Windows PowerShell 可直接执行不依赖 `jq` 的版本：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\config-test.ps1
+```
+
+## 第 10 周：Nacos 配置中心
+
+第 10 周将共享连接池参数、Feign 超时和业务开关迁移到 Nacos Config：
+
+- Group：`PERSONAL_GROUP`
+- 环境：`CONFIG_ENV=dev` 或 `CONFIG_ENV=test`
+- 共享配置：`common-mysql.yaml`、`common-feign.yaml`
+- 动态配置接口：`GET /api/parts/config`
+
+首次启动前发布配置：
+
+```bash
+bash scripts/publish-config.sh
+```
+
+启动并验证：
+
+```bash
+docker compose up -d --build
+docker compose ps
+bash scripts/smoke-test.sh
+bash scripts/config-test.sh
+```
+
+完整 Data ID、Group、环境边界和安全说明见 `docs/configuration.md`，本周记录见 `docs/homework/week-10/index.md`。

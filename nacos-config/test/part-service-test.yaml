@@ -1,0 +1,4 @@
+maintenance:
+  environment: test
+  part:
+    low-stock-threshold: 8

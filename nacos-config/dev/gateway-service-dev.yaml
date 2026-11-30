@@ -1,0 +1,10 @@
+maintenance:
+  environment: dev
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 8s
