@@ -8,9 +8,16 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: create-drop
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
   cloud:
     nacos:
       discovery:
         enabled: false
       config:
         enabled: false
+app:
+  events:
+    enabled: false

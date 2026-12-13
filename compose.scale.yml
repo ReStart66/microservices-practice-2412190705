@@ -1,5 +1,6 @@
 services:
-  part-service:
+  vehicle-service:
+    scale: 2
     ports: !reset []
     environment:
-      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB: DEBUG
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB: INFO

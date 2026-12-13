@@ -41,6 +41,10 @@ spring:
               uri: lb://work-order-service
               predicates:
                 - Path=/api/work-orders/**
+            - id: notification-service
+              uri: lb://notification-service
+              predicates:
+                - Path=/api/notifications/**
 
 management:
   endpoints:

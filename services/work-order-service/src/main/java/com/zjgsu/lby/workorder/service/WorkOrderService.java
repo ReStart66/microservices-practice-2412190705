@@ -7,6 +7,7 @@ import com.zjgsu.lby.workorder.client.VehicleSummary;
 import com.zjgsu.lby.workorder.dto.WorkOrderCreateRequest;
 import com.zjgsu.lby.workorder.dto.PartReservationRequest;
 import com.zjgsu.lby.workorder.dto.ReleaseReservationRequest;
+import com.zjgsu.lby.workorder.event.WorkOrderCreatedEvent;
 import com.zjgsu.lby.workorder.exception.BusinessRuleException;
 import com.zjgsu.lby.workorder.exception.DependencyUnavailableException;
 import com.zjgsu.lby.workorder.exception.ResourceNotFoundException;
@@ -16,6 +17,7 @@ import com.zjgsu.lby.workorder.repository.WorkOrderRepository;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -29,13 +31,16 @@ public class WorkOrderService {
     private final VehicleClient vehicleClient;
     private final PartClient partClient;
     private final WorkOrderSettings settings;
+    private final ApplicationEventPublisher eventPublisher;
 
     public WorkOrderService(WorkOrderRepository workOrders, VehicleClient vehicleClient,
-                            PartClient partClient, WorkOrderSettings settings) {
+                            PartClient partClient, WorkOrderSettings settings,
+                            ApplicationEventPublisher eventPublisher) {
         this.workOrders = workOrders;
         this.vehicleClient = vehicleClient;
         this.partClient = partClient;
         this.settings = settings;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -51,9 +56,14 @@ public class WorkOrderService {
         partClient.reserve(request.partId(),
             new PartReservationRequest(workOrderId, request.partQuantity()));
         try {
-            return workOrders.save(new WorkOrder(workOrderId, request.vehicleId(), request.partId(),
-                request.partQuantity(), request.serviceAdvisorName().trim(),
+            WorkOrder saved = workOrders.save(new WorkOrder(workOrderId, request.vehicleId(),
+                request.partId(), request.partQuantity(), request.serviceAdvisorName().trim(),
                 request.technicianName().trim(), request.faultDescription().trim()));
+            eventPublisher.publishEvent(new WorkOrderCreatedEvent(
+                UUID.randomUUID().toString(), "WorkOrderCreated", saved.getId(), saved.getVehicleId(),
+                saved.getPartId(), saved.getPartQuantity(), saved.getServiceAdvisorName(),
+                saved.getTechnicianName(), saved.getStatus().name(), saved.getCreatedAt().toString()));
+            return saved;
         } catch (RuntimeException exception) {
             if (settings.compensationEnabled()) {
                 try {

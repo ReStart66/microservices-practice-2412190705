@@ -624,6 +624,9 @@ DEMO_ADVISOR_PASSWORD
 NACOS_PASSWORD
 NACOS_AUTH_TOKEN
 NACOS_AUTH_IDENTITY_VALUE
+NOTIFICATION_DB_PASSWORD
+RABBITMQ_USER
+RABBITMQ_PASSWORD
 ```
 
 `JWT_SECRET` 必须是 Base64 编码且解码后至少 64 字节。不要提交真实 `.env`、密码或 Token。
@@ -783,3 +786,44 @@ bash scripts/config-test.sh
 ```
 
 完整 Data ID、Group、环境边界和安全说明见 `docs/configuration.md`，本周记录见 `docs/homework/week-10/index.md`。
+
+## 第 11 周：RabbitMQ 异步消息
+
+工单创建成功后发布 `WorkOrderCreatedEvent`，由独立的 `notification-service` 异步消费并保存门店通知。
+
+消息拓扑：
+
+- Exchange：`maintenance.work-order.exchange`
+- Routing Key：`work-order.created`
+- Queue：`maintenance.work-order.notification.queue`
+- 死信队列：`maintenance.work-order.notification.dlq`
+
+启动：
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+测试：
+
+```bash
+bash scripts/message-test.sh
+```
+
+服务测试：
+
+```bash
+cd services/work-order-service
+mvn test
+
+cd ../notification-service
+mvn test
+```
+
+新增端口：
+
+- RabbitMQ 管理界面：`http://localhost:15672`
+- `notification-service`：容器内 `8085`，不直接发布到宿主机
+
+详细消息 JSON、生产消费流程和失败处理见 `docs/messaging.md`，本周记录见 `docs/homework/week-11/index.md`。

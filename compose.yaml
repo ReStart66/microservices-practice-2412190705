@@ -28,6 +28,23 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  rabbitmq:
+    image: rabbitmq:4.3.6-management
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER:?set RABBITMQ_USER in .env}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}"
+    ports:
+      - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    networks: [maintenance-network]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
   user-db:
     image: mysql:8.4.11
     environment:
@@ -96,6 +113,22 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  notification-db:
+    image: mysql:8.4.11
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}"
+      MYSQL_DATABASE: notification_db
+      MYSQL_USER: notification_user
+      MYSQL_PASSWORD: "${NOTIFICATION_DB_PASSWORD:?set NOTIFICATION_DB_PASSWORD in .env}"
+    volumes: [notification-data:/var/lib/mysql]
+    networks: [maintenance-network]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
   user-service:
     image: maintenance-user-service:week09
     build:
@@ -122,7 +155,7 @@ services:
     restart: unless-stopped
 
   vehicle-service:
-    image: maintenance-vehicle-service:week09
+    image: maintenance-vehicle-service:week12
     build:
       context: ./services/vehicle-service
     expose: ["8081"]
@@ -166,7 +199,7 @@ services:
     restart: unless-stopped
 
   work-order-service:
-    image: maintenance-work-order-service:week09
+    image: maintenance-work-order-service:week11
     build:
       context: ./services/work-order-service
     expose: ["8082"]
@@ -179,8 +212,14 @@ services:
       NACOS_USERNAME: nacos
       NACOS_PASSWORD: ${NACOS_PASSWORD:?set NACOS_PASSWORD in .env}
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
     depends_on:
       work-order-db:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       nacos:
         condition: service_healthy
@@ -191,8 +230,34 @@ services:
     networks: [maintenance-network]
     restart: unless-stopped
 
+  notification-service:
+    image: maintenance-notification-service:week11
+    build:
+      context: ./services/notification-service
+    expose: ["8085"]
+    environment:
+      DB_URL: jdbc:mysql://notification-db:3306/notification_db
+      DB_USER: notification_user
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?set NOTIFICATION_DB_PASSWORD in .env}
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: ${NACOS_PASSWORD:?set NACOS_PASSWORD in .env}
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    networks: [maintenance-network]
+    restart: unless-stopped
   gateway-service:
-    image: maintenance-gateway-service:week09
+    image: maintenance-gateway-service:week11
     build:
       context: ./services/gateway-service
     ports:
@@ -215,6 +280,8 @@ services:
         condition: service_started
       work-order-service:
         condition: service_started
+      notification-service:
+        condition: service_started
     networks: [maintenance-network]
     restart: unless-stopped
 
@@ -225,6 +292,8 @@ volumes:
   part-data:
   work-order-data:
 
+  notification-data:
+  rabbitmq-data:
 networks:
   maintenance-network:
     driver: bridge

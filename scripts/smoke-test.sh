@@ -80,4 +80,19 @@ status=$(request GET "/api/parts/$part_id" "$TMP_DIR/part-read.json" "$token")
 [ "$status" = "200" ] || fail "part query expected 200, got $status"
 grep -q '"reservedQuantity":2' "$TMP_DIR/part-read.json" || fail 'reserved quantity is not 2'
 
+management_url="${RABBITMQ_MANAGEMENT_URL:-http://localhost:15672}"
+curl -fsS --max-time 10 "$management_url/" >/dev/null \
+  || fail "RabbitMQ management is not reachable at $management_url"
+
+notification_found=0
+for _ in $(seq 1 30); do
+  status=$(request GET "/api/notifications/work-order/$order_id" "$TMP_DIR/notification.json" "$token")
+  if [ "$status" = "200" ] && grep -q "\"workOrderId\":\"$order_id\"" "$TMP_DIR/notification.json"; then
+    notification_found=1
+    break
+  fi
+  sleep 1
+done
+[ "$notification_found" = "1" ] || fail 'asynchronous notification was not created'
+
 echo 'SMOKE TEST PASSED'

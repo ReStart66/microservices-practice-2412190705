@@ -118,3 +118,23 @@ flowchart LR
 ```
 
 所有服务继续注册到 Nacos 默认命名空间的 `PERSONAL_GROUP`。网关通过 `lb://<service-name>` 路由，不使用固定容器 IP。8081、8082、8083、8084 不再发布到宿主机，只有网关和 Nacos 管理端口可从本机访问。
+
+## 第 11 周异步消息扩展
+
+新增 `notification-service`，拥有独立数据库 `notification_db`，只负责消费维修工单事件并保存门店通知。
+
+| 服务 | 容器端口 | 独立数据库 | 职责 |
+|---|---:|---|---|
+| `notification-service` | 8085 | `notification_db` | 消费 `WorkOrderCreatedEvent`、幂等保存通知、提供通知查询 |
+
+```mermaid
+flowchart LR
+    Client[Client] --> Gateway[gateway-service]
+    Gateway --> WorkOrder[work-order-service]
+    WorkOrder -->|保存并提交| WDB[(work_order_db)]
+    WorkOrder -->|WorkOrderCreatedEvent| MQ[(RabbitMQ)]
+    MQ --> Notification[notification-service]
+    Notification --> NDB[(notification_db)]
+```
+
+工单服务仍负责车辆校验和配件预留；通知服务不直接访问车辆、配件或工单数据库。消息拓扑、JSON 示例和一致性边界见 `docs/messaging.md`。

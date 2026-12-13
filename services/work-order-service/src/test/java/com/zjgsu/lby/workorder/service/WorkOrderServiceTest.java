@@ -15,6 +15,7 @@ import com.zjgsu.lby.workorder.client.VehicleClient;
 import com.zjgsu.lby.workorder.client.VehicleSummary;
 import com.zjgsu.lby.workorder.config.WorkOrderSettings;
 import com.zjgsu.lby.workorder.dto.WorkOrderCreateRequest;
+import com.zjgsu.lby.workorder.event.WorkOrderCreatedEvent;
 import com.zjgsu.lby.workorder.exception.BusinessRuleException;
 import com.zjgsu.lby.workorder.model.WorkOrder;
 import com.zjgsu.lby.workorder.model.WorkOrderStatus;
@@ -23,14 +24,16 @@ import feign.FeignException;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 class WorkOrderServiceTest {
     private final WorkOrderRepository repository = mock(WorkOrderRepository.class);
     private final VehicleClient vehicleClient = mock(VehicleClient.class);
     private final PartClient partClient = mock(PartClient.class);
     private final WorkOrderSettings settings = mock(WorkOrderSettings.class);
+    private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final WorkOrderService service =
-        new WorkOrderService(repository, vehicleClient, partClient, settings);
+        new WorkOrderService(repository, vehicleClient, partClient, settings, eventPublisher);
 
     private final WorkOrderCreateRequest request = new WorkOrderCreateRequest(
         "v1", "p1", 2, "Advisor", "Technician", "Engine noise");
@@ -47,6 +50,7 @@ class WorkOrderServiceTest {
         assertEquals(WorkOrderStatus.CREATED, order.getStatus());
         verify(vehicleClient).findById("v1");
         verify(partClient).reserve(org.mockito.ArgumentMatchers.eq("p1"), any());
+        verify(eventPublisher).publishEvent(any(WorkOrderCreatedEvent.class));
     }
 
     @Test

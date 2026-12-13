@@ -23,6 +23,14 @@ spring:
         password: ${NACOS_PASSWORD:}
         namespace: ${NACOS_NAMESPACE:}
         group: PERSONAL_GROUP
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/work_order_db}
     username: ${DB_USER:work_order_user}
@@ -40,3 +48,7 @@ management:
     web:
       exposure:
         include: health,info
+
+app:
+  events:
+    enabled: ${APP_EVENTS_ENABLED:true}
