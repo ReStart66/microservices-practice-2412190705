@@ -827,3 +827,118 @@ mvn test
 - `notification-service`：容器内 `8085`，不直接发布到宿主机
 
 详细消息 JSON、生产消费流程和失败处理见 `docs/messaging.md`，本周记录见 `docs/homework/week-11/index.md`。
+
+## 第 12 周：vehicle-service 服务扩容
+
+第 12 周验证 `vehicle-service` 的水平扩容能力。通过 Docker Compose 启动两个车辆服务实例，让两个实例使用同一个服务名注册到 Nacos，并共同访问 `vehicle_db`。
+
+### 扩容目标
+
+- 将 `vehicle-service` 从一个实例扩展为两个实例。
+- 让两个实例都以 `vehicle-service` 服务名注册到 Nacos。
+- 通过网关访问 `/api/vehicles/**`，由负载均衡选择实例。
+- 使用响应头 `X-Service-Instance` 观察实际处理请求的实例。
+- 停止其中一个实例后，验证剩余实例仍能读取和写入车辆数据。
+
+### 相关文件
+
+- `docker-compose.yml`
+- `compose.scale.yml`
+- `services/vehicle-service/src/main/java/com/zjgsu/lby/vehicle/web/InstanceIdentityFilter.java`
+- `scripts/scaling-test.sh`
+- `docs/homework/week-12/index.md`
+
+### 两个实例的配置
+
+两个 `vehicle-service` 实例使用相同的服务配置：
+
+```yaml
+DB_URL: jdbc:mysql://vehicle-db:3306/vehicle_db
+NACOS_SERVER_ADDR: nacos:8848
+```
+
+实例使用相同的服务名和内部端口 `8081`，但容器 ID 和 IP 地址不同。两个实例共同连接 `vehicle-db`，因此扩容增加的是请求处理能力，车辆数据仍然保存在同一个数据库中。
+
+### 启动两个实例
+
+```bash
+docker compose up -d --scale vehicle-service=2 --no-recreate vehicle-service
+```
+
+查看车辆服务实例：
+
+```bash
+docker compose ps vehicle-service
+```
+
+如果使用扩容配置文件，可以执行：
+
+```bash
+docker compose -f docker-compose.yml -f compose.scale.yml up -d vehicle-service
+```
+
+### 验证请求分配
+
+连续访问同一辆车的查询接口：
+
+```http
+GET http://localhost:8080/api/vehicles/{vehicleId}
+```
+
+查看响应头中的实例标识：
+
+```text
+X-Service-Instance: <instance-id>
+```
+
+如果两次请求的 `X-Service-Instance` 值不同，说明网关已经把请求分配给了不同的车辆服务实例。请求仍然通过网关的 `8080` 端口进入，网关根据 Nacos 中的实例列表完成服务发现和负载均衡。
+
+### 验证实例故障恢复
+
+停止车辆服务实例后重新查询：
+
+```bash
+docker compose stop vehicle-service
+```
+
+恢复服务：
+
+```bash
+docker compose start vehicle-service
+```
+
+服务重新启动并注册到 Nacos 后，网关可以重新发现健康实例，车辆查询接口恢复正常。
+
+### 自动化测试
+
+仓库提供了完整的扩容测试脚本：
+
+```bash
+bash scripts/scaling-test.sh
+```
+
+脚本会依次完成以下验证：
+
+1. 以单实例启动 `vehicle-service`。
+2. 通过网关登录并创建一辆测试车辆。
+3. 扩展到两个车辆服务实例。
+4. 多次查询同一车辆，确认请求到达两个不同实例。
+5. 停止原始实例，验证剩余实例仍可以读取原记录。
+6. 通过剩余实例创建并读取新的车辆记录。
+7. 恢复两个实例，再缩容回一个实例。
+8. 最后确认扩容期间创建的记录仍然可以查询。
+
+测试成功时会输出：
+
+```text
+SCALING TEST PASSED
+```
+
+### 扩容结论
+
+本周验证了服务实例扩容、Nacos 服务发现、网关负载均衡以及单实例故障后的继续处理能力。多个 `vehicle-service` 实例共享 `vehicle_db`，所以扩容不会产生多份车辆数据。当前方案主要解决服务处理能力和实例可用性问题，数据库连接池、并发写入控制和更复杂的数据分片仍需要单独设计。
+
+详细记录和截图位于：
+
+- `docs/homework/week-12/index.md`
+- `docs/homework/week-12/screenshots/`
