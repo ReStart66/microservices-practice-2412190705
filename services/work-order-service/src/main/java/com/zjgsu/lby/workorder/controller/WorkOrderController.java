@@ -41,7 +41,9 @@ public class WorkOrderController {
     public Map<String, Object> config() {
         return Map.of(
             "environment", settings.environment(),
-            "compensationEnabled", settings.compensationEnabled()
+            "compensationEnabled", settings.compensationEnabled(),
+            "compensationRetryEnabled", settings.compensationRetryEnabled(),
+            "compensationMaxAttempts", settings.compensationMaxAttempts()
         );
     }
 

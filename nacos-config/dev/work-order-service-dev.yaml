@@ -2,3 +2,6 @@ maintenance:
   environment: dev
   work-order:
     compensation-enabled: true
+    compensation-retry-enabled: true
+    compensation-retry-interval-ms: 30000
+    compensation-max-attempts: 5

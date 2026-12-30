@@ -60,7 +60,7 @@ public class PartService {
             throw new BusinessRuleException("该工单的配件预留记录已存在且参数不一致");
         }
 
-        Part part = findById(partId);
+        Part part = findByIdForUpdate(partId);
         try {
             part.reserve(request.quantity());
         } catch (IllegalStateException exception) {
@@ -91,8 +91,7 @@ public class PartService {
             return;
         }
 
-        Part part = parts.findById(request.partId())
-            .orElseThrow(() -> new ResourceNotFoundException("配件不存在: " + request.partId()));
+        Part part = findByIdForUpdate(request.partId());
         try {
             part.release(request.quantity());
         } catch (IllegalStateException exception) {
@@ -105,12 +104,17 @@ public class PartService {
         reservations.save(legacy);
     }
 
+    private Part findByIdForUpdate(String id) {
+        return parts.findByIdForUpdate(id)
+            .filter(Part::isActive)
+            .orElseThrow(() -> new ResourceNotFoundException("配件不存在: " + id));
+    }
+
     private void release(PartReservation reservation) {
         if (reservation.getStatus() == PartReservation.Status.RELEASED) {
             return;
         }
-        Part part = parts.findById(reservation.getPartId())
-            .orElseThrow(() -> new ResourceNotFoundException("配件不存在: " + reservation.getPartId()));
+        Part part = findByIdForUpdate(reservation.getPartId());
         try {
             part.release(reservation.getQuantity());
         } catch (IllegalStateException exception) {
@@ -123,7 +127,7 @@ public class PartService {
 
     @Transactional
     public void archive(String id) {
-        Part part = findById(id);
+        Part part = findByIdForUpdate(id);
         if (part.getReservedQuantity() > 0) {
             throw new BusinessRuleException("配件仍有库存预留，不能删除");
         }

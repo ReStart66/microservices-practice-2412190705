@@ -13,11 +13,14 @@ public class WorkOrderSettings {
     @Value("${maintenance.work-order.compensation-enabled:true}")
     private boolean compensationEnabled;
 
-    public String environment() {
-        return environment;
-    }
+    @Value("${maintenance.work-order.compensation-retry-enabled:true}")
+    private boolean compensationRetryEnabled;
 
-    public boolean compensationEnabled() {
-        return compensationEnabled;
-    }
+    @Value("${maintenance.work-order.compensation-max-attempts:5}")
+    private int compensationMaxAttempts;
+
+    public String environment() { return environment; }
+    public boolean compensationEnabled() { return compensationEnabled; }
+    public boolean compensationRetryEnabled() { return compensationRetryEnabled; }
+    public int compensationMaxAttempts() { return compensationMaxAttempts; }
 }

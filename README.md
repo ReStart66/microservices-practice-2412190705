@@ -311,10 +311,10 @@ docker build -t maintenance-monolith:week05 ./monolith
 ```powershell
 docker compose up -d --build
 docker compose ps
-docker compose logs --tail=100 app
+docker compose logs --tail=100 gateway-service
 ```
 
-MySQL 服务名为 `mysql`，应用通过 `jdbc:mysql://mysql:3306/maintenance` 访问数据库。
+第 05 周记录对应单体应用阶段，使用 `mysql` 和 `maintenance` 数据库。当前微服务环境使用 `user-db`、`vehicle-db`、`part-db`、`work-order-db` 和 `notification-db` 五个独立数据库，具体配置以 `docker-compose.yml` 为准。
 
 ### 健康检查
 
@@ -391,7 +391,7 @@ cd monolith
 | `part-service` | 8083 | `part_db` |
 | `work-order-service` | 8082 | `work_order_db` |
 
-`work-order-service` 通过 HTTP 调用车辆服务和配件服务。第 07 周起使用 `DiscoveryClient` 从 Nacos 的 `PERSONAL_GROUP` 获取当前实例地址，不再使用固定服务 URL；RestTemplate 连接超时 3 秒、读取超时 5 秒。
+第 06～07 周曾记录过基于 HTTP、DiscoveryClient 和 RestTemplate 的阶段性实现。当前代码已经统一改为 OpenFeign，并通过 Nacos 服务名调用车辆服务和配件服务，超时配置由 `common-feign.yaml` 管理。
 
 ### 启动
 
@@ -464,7 +464,7 @@ docker compose down
 
 ## 第 07 周：Nacos 服务注册与发现
 
-三个业务服务已接入 Nacos，并统一注册到默认命名空间的 `PERSONAL_GROUP`。
+第 07 周阶段主要验证了车辆、配件和工单三个业务服务接入 Nacos。当前版本还包括用户服务、通知服务和网关服务，完整服务列表以当前 Compose 和 Nacos 控制台为准。
 
 ### 启动 Nacos
 
@@ -526,7 +526,7 @@ curl.exe -i -X POST http://localhost:8082/api/work-orders `
   -d '{"vehicleId":"VEHICLE_ID","partId":"PART_ID","partQuantity":2,"serviceAdvisorName":"Advisor","technicianName":"Technician","faultDescription":"Nacos discovery test"}'
 ```
 
-预期创建成功返回 `201`。`work-order-service` 使用 `DiscoveryClient` 查找车辆和配件实例，每次业务调用都重新获取当前实例列表，不使用固定服务地址。
+预期创建成功返回 `201`。当前 `work-order-service` 通过 OpenFeign 使用 `vehicle-service` 和 `part-service` 服务名调用下游服务，由 Nacos 和 Spring Cloud LoadBalancer 完成实例发现与负载均衡。
 
 ### 下线与恢复
 
@@ -598,7 +598,7 @@ bash scripts/e2e-test.sh
 
 `e2e-test.sh` 覆盖正常创建、重复工单 409、配件预留、车辆服务下线 503、失败时不写入工单以及恢复后的 201。
 
-### 负载均衡验证
+### 负载均衡验证（第 08 周历史记录）
 
 ```bash
 docker compose -f docker-compose.yml -f compose.scale.yml up -d --scale part-service=2
@@ -608,6 +608,7 @@ docker compose up -d --scale part-service=1
 
 真实验证中两个 `part-service` 实例各收到 5 次预留请求。
 
+> 第 08 周的扩容示例属于阶段性实验记录。当前服务扩容以第 12 周的 `vehicle-service` 扩容方案为准，详见 `docs/homework/week-12/index.md`。
 ### 第 08 周文档
 
 - 服务通信设计：`docs/service-communication.md`
@@ -620,7 +621,7 @@ docker compose up -d --scale part-service=1
 - `services/user-service`：独立账号库、BCrypt 密码哈希和 JWT 签发。
 - `scripts/auth-test.sh`：未登录、登录、正常访问、越权、伪造身份头和端口隔离验证。
 
-当前只有网关 `8080` 和 Nacos 管理端口发布到宿主机；`8081`、`8082`、`8083`、`8084` 只在 Compose 内部网络可见。
+当前业务服务 `8081`～`8085` 只在 Compose 内部网络可见。宿主机发布的端口包括网关 `8080`、Nacos 控制台 `18080`、Nacos HTTP API `8848`、Nacos gRPC `9848`、RabbitMQ AMQP `5672` 和管理页面 `15672`。
 
 ### 环境变量
 

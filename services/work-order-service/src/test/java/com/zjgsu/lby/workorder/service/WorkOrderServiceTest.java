@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.zjgsu.lby.workorder.client.PartClient;
+import com.zjgsu.lby.workorder.compensation.ReservationCompensationService;
 import com.zjgsu.lby.workorder.client.VehicleClient;
 import com.zjgsu.lby.workorder.client.VehicleSummary;
 import com.zjgsu.lby.workorder.config.WorkOrderSettings;
@@ -32,8 +33,11 @@ class WorkOrderServiceTest {
     private final PartClient partClient = mock(PartClient.class);
     private final WorkOrderSettings settings = mock(WorkOrderSettings.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+    private final ReservationCompensationService compensationService =
+        mock(ReservationCompensationService.class);
     private final WorkOrderService service =
-        new WorkOrderService(repository, vehicleClient, partClient, settings, eventPublisher);
+        new WorkOrderService(repository, vehicleClient, partClient, settings, eventPublisher,
+            compensationService);
 
     private final WorkOrderCreateRequest request = new WorkOrderCreateRequest(
         "v1", "p1", 2, "Advisor", "Technician", "Engine noise");
@@ -77,6 +81,19 @@ class WorkOrderServiceTest {
         assertThrows(FeignException.class, () -> service.create(request));
         verify(partClient, never()).reserve(any(), any());
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void recordsCompensationFailureWhenReleaseFails() {
+        given(settings.compensationEnabled()).willReturn(true);
+        given(vehicleClient.findById("v1")).willReturn(new VehicleSummary("v1", "A12345", "Owner"));
+        doThrow(new RuntimeException("db failed")).when(repository).save(any(WorkOrder.class));
+        doThrow(new RuntimeException("part service unavailable"))
+            .when(partClient).release(any(), any());
+
+        assertThrows(RuntimeException.class, () -> service.create(request));
+        verify(compensationService).recordFailure(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq("p1"), org.mockito.ArgumentMatchers.eq(2),
+            org.mockito.ArgumentMatchers.any(RuntimeException.class));
     }
 
     @Test
