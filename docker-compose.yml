@@ -17,11 +17,10 @@ services:
     networks: [maintenance-network]
     healthcheck:
       test:
-        - CMD-SHELL
-        - >-
-          curl -fsS --data-urlencode 'username=nacos'
-          --data-urlencode "password=$${NACOS_PASSWORD}"
-          http://localhost:8848/nacos/v3/auth/user/login | grep -q accessToken
+        [
+          "CMD-SHELL",
+          "curl -fsS --data-urlencode 'username=nacos' --data-urlencode \"password=$${NACOS_PASSWORD}\" http://localhost:8848/nacos/v3/auth/user/login | grep -q accessToken"
+        ]
       interval: 5s
       timeout: 5s
       retries: 60

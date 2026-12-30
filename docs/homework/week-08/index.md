@@ -74,13 +74,13 @@ bash scripts/e2e-test.sh
 使用根目录 `compose.scale.yml` 移除 part-service 的固定宿主机端口，并启动两个实例：
 
 ```bash
-docker compose -f compose.yaml -f compose.scale.yml up -d --scale part-service=2
+docker compose -f docker-compose.yml -f compose.scale.yml up -d --scale part-service=2
 ```
 
 等待 Nacos 中出现两个健康 part-service 实例，通过 work-order-service 连续创建多张工单，然后查看：
 
 ```bash
-docker compose -f compose.yaml -f compose.scale.yml logs --tail=300 part-service
+docker compose -f docker-compose.yml -f compose.scale.yml logs --tail=300 part-service
 ```
 
 验证结束后恢复单实例：

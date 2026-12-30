@@ -62,7 +62,7 @@ Failures: 0, Errors: 0
 
 ## 本地编排
 
-根目录 `compose.yaml` 启动：
+根目录 `docker-compose.yml` 启动：
 
 ```text
 vehicle-db

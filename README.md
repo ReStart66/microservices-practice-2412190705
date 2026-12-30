@@ -585,8 +585,8 @@ bash scripts/e2e-test.sh
 ### 负载均衡验证
 
 ```bash
-docker compose -f compose.yaml -f compose.scale.yml up -d --scale part-service=2
-docker compose -f compose.yaml -f compose.scale.yml logs --tail=300 part-service
+docker compose -f docker-compose.yml -f compose.scale.yml up -d --scale part-service=2
+docker compose -f docker-compose.yml -f compose.scale.yml logs --tail=300 part-service
 docker compose up -d --scale part-service=1
 ```
 

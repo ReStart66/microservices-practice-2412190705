@@ -2,7 +2,7 @@
 
 ## 1. Nacos 部署与服务注册
 
-本项目使用 `nacos/nacos-server:v3.2.4`，在根目录 `compose.yaml` 中与三个业务服务及三个 MySQL 容器共同编排。
+本项目使用 `nacos/nacos-server:v3.2.4`，在根目录 `docker-compose.yml` 中与三个业务服务及三个 MySQL 容器共同编排。
 
 | 项目 | 值 |
 |---|---|

@@ -39,7 +39,7 @@ flowchart LR
 主要配置文件：
 
 - `compose.scale.yml`
-- `compose.yaml`
+- `docker-compose.yml`
 - `services/vehicle-service/src/main/java/com/zjgsu/lby/vehicle/web/InstanceIdentityFilter.java`
 
 `compose.scale.yml` 中明确配置：
@@ -115,7 +115,7 @@ SCALING TEST PASSED
 
 建议截图：
 
-- `screenshots/01-scale-config.png`：`compose.scale.yml`、`compose.yaml` 中车辆服务配置和共享数据库连接，以及 `application.yml` 中 Nacos 配置。
+- `screenshots/01-scale-config.png`：`compose.scale.yml`、`docker-compose.yml` 中车辆服务配置和共享数据库连接，以及 `application.yml` 中 Nacos 配置。
 - `screenshots/02-dual-instances.png`：两个容器运行状态和 Nacos 中两个注册实例。
 - `screenshots/03-instance-routing.png`：同一车辆查询分别命中两个不同实例，响应头展示两个不同的 `X-Service-Instance`。
 - `screenshots/04-stop-original-rw.png`：停止原实例后，剩余实例读取旧记录并创建、读取新记录。

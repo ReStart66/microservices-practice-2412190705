@@ -32,7 +32,7 @@ BUILD_EXIT=0
 
 ## Compose 编排与启动
 
-根目录 `compose.yaml` 包含：
+根目录 `docker-compose.yml` 包含：
 
 - `app`：端口 `8080:8080`，构建上下文 `./monolith`
 - `mysql`：`mysql:8.4.11`
